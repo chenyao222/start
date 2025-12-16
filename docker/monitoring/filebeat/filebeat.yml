@@ -1,0 +1,89 @@
+# Filebeat配置文件
+
+filebeat.inputs:
+  # 应用日志
+  - type: log
+    enabled: true
+    paths:
+      - /var/log/app/backend/*.log
+    fields:
+      service: backend
+      environment: production
+    fields_under_root: true
+    multiline.pattern: '^\d{4}-\d{2}-\d{2}'
+    multiline.negate: true
+    multiline.match: after
+
+  # Nginx访问日志
+  - type: log
+    enabled: true
+    paths:
+      - /var/log/app/nginx/access.log
+    fields:
+      service: nginx
+      log_type: access
+    fields_under_root: true
+
+  # Nginx错误日志
+  - type: log
+    enabled: true
+    paths:
+      - /var/log/app/nginx/error.log
+    fields:
+      service: nginx
+      log_type: error
+    fields_under_root: true
+
+  # MySQL错误日志
+  - type: log
+    enabled: true
+    paths:
+      - /var/log/app/mysql/error.log
+    fields:
+      service: mysql
+      log_type: error
+    fields_under_root: true
+
+  # MySQL慢查询日志
+  - type: log
+    enabled: true
+    paths:
+      - /var/log/app/mysql/slow.log
+    fields:
+      service: mysql
+      log_type: slow_query
+    fields_under_root: true
+
+  # Docker容器日志
+  - type: container
+    enabled: true
+    paths:
+      - '/var/lib/docker/containers/*/*.log'
+    processors:
+      - add_docker_metadata:
+          host: "unix:///var/run/docker.sock"
+
+# 输出配置
+output.elasticsearch:
+  hosts: ["elasticsearch:9200"]
+  index: "employment-platform-%{+yyyy.MM.dd}"
+
+# 处理器配置
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - add_cloud_metadata: ~
+  - add_docker_metadata: ~
+
+# 日志配置
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat
+  keepfiles: 7
+  permissions: 0644
+
+# 监控配置
+monitoring.enabled: true
+
